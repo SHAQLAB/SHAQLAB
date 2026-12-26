@@ -1039,9 +1039,8 @@ function render(){
   $("tthandle").setAttribute("aria-label",$("tthandle").placeholder);
   const off=!cur||done;
   $("check").disabled=$("reveal").disabled=off;
-  $("clarify").disabled=off||!left||blur<=0;
-  $("hint").disabled=off||!left||noMore||helpCost(hints)>roundPoints();
-  if(helpCost(clears)>roundPoints()) $("clarify").disabled=true;
+  $("clarify").disabled=off||!left||blur<=0||!canHelp(clears);
+  $("hint").disabled=off||!left||noMore||!canHelp(hints);
   paintRound(off||!left,noMore);
   paintTimeUp();
   paintQuick();
@@ -1093,21 +1092,24 @@ const helpCost=used=>used<2?0:(used-1)*5;
 const spentOn=used=>{let s=0;for(let i=0;i<used;i++) s+=helpCost(i);return s};
 const roundBase=()=>quick&&quick.live?150:isDailyView()?70:50;
 const roundPoints=()=>roundBase()-spentOn(hints)-spentOn(clears);
+// Same helpCost() that payHelp() takes: all of it or nothing. Free presses stay open at score 0.
+const canHelp=used=>!!cur&&!me.done.includes(cur.id)&&helpCost(used)<=Math.min(me.score,roundPoints());
 const BLUR=[7,5.5,4,3,2,1,0]; // blur level after each clarify press
 // Take the price shown on the button now, save it, and send it (debounced, like the skip penalty).
 function payHelp(cost){
-  const paid=Math.min(cost,me.score);
-  if(!paid) return;
-  me.score-=paid;write("rami_v1",me);
+  if(cost>me.score) return false;
+  if(!cost) return true;
+  me.score-=cost;write("rami_v1",me);
   $("score").textContent=me.score;
   if(me.id&&me.name.length>=1){clearTimeout(skipSend);skipSend=setTimeout(()=>{skipSend=0;sync(true)},800)}
+  return true;
 }
 const ROUND={ar:["مكافأة الإجابة","بلغت حد المساعدات"],en:["Answer reward","Help limit reached"],es:["Premio por acertar","Límite de ayudas alcanzado"],fr:["Gain si réponse juste","Limite d’aides atteinte"],de:["Belohnung für die Antwort","Hilfelimit erreicht"],pt:["Prêmio por acertar","Limite de ajudas atingido"],it:["Premio per la risposta","Limite di aiuti raggiunto"],tr:["Cevap ödülü","Yardım sınırına ulaşıldı"],ru:["Награда за ответ","Лимит подсказок достигнут"],ja:["正解の報酬","ヒントの上限に達しました"]};
 function paintRound(off,noMore){
   $("roundNote").hidden=off;
-  const p=roundPoints(), x=ROUND[lang]||ROUND.en;
+  const p=Math.min(roundPoints(),me.score), x=ROUND[lang]||ROUND.en;
   const short=(!noMore&&helpCost(hints)>p)||(blur>0&&helpCost(clears)>p);
-  $("roundNote").textContent=(curPaid?(lang==="ar"?"خُصمت 5 لمغادرة الصفحة • ":"5 points taken for leaving • "):"")+x[0]+": "+roundBase()+(short?" • ⚠️ "+x[1]:"");
+  $("roundNote").textContent=(curPaid?(lang==="ar"?"خُصمت 5 لمغادرة الصفحة • ":"5 points taken for leaving • "):"")+x[0]+": "+roundBase()+(short?" • ⚠️ "+(me.score<roundPoints()?(lang==="ar"?"رصيدك لا يكفي":"Not enough points"):x[1]):"");
 }
 function chip(id,used,off){
   const c=$(id), cost=helpCost(used);
@@ -1293,10 +1295,12 @@ function chargeActive(a){ // at most once per question, never below 0
 }
 function parkActive(on){const a=readActive();if(a) write(ACTIVE,{...a,parked:on})}
 // keepalive lets the request finish while the page closes; a later sync() resends if it fails.
+let sending=Promise.resolve();
 function sendNow(){
   if(!me.name) return;
-  fetch(SUPABASE_URL+"/rest/v1/rpc/submit_score",{method:"POST",keepalive:true,headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify({p_player:me.id,p_name:me.name,p_score:me.score,p_x_handle:me.x,p_tiktok:me.tt})}).catch(()=>{unsent=true});
+  sending=fetch(SUPABASE_URL+"/rest/v1/rpc/submit_score",{method:"POST",keepalive:true,signal:AbortSignal.timeout(8000),headers:{apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify({p_player:me.id,p_name:me.name,p_score:me.score,p_x_handle:me.x,p_tiktok:me.tt})}).then(r=>{if(!r.ok) unsent=true}).catch(()=>{unsent=true});
+  submitting=Promise.all([submitting,sending]); // later submits wait for this one
 }
 function leaving(){
   const a=readActive();
@@ -1445,8 +1449,8 @@ $("form").onsubmit=e=>{
   if(matches(cur,g)){solved=true;if(readActive()?.id===cur.id) dropActive();const before=me.score;award();earned=me.score-before;if(quick){quickStop();if(earned) quick.pts+=roundPoints(); /* round summary stays net of help */quick.marks.push("🟩")}finish("ok")}
   else{status="no";if(isDailyView()&&daily){daily.wrong=true;write("rami_daily",daily)}render()}
 };
-$("clarify").onclick=()=>{if(!cur||done||!left||blur<=0||helpCost(clears)>roundPoints()) return;payHelp(helpCost(clears));clears++;status="";blur=BLUR[Math.min(clears,6)];saveActive();render()};
-$("hint").onclick=()=>{if(!cur||done||!left||hints>=hintState().total||helpCost(hints)>roundPoints()) return;payHelp(helpCost(hints));hints++;status="";saveActive();render()};
+$("clarify").onclick=()=>{if(!cur||done||!left||blur<=0||!canHelp(clears)||!payHelp(helpCost(clears))) return;clears++;status="";blur=BLUR[Math.min(clears,6)];saveActive();render()};
+$("hint").onclick=()=>{if(!cur||done||!left||hints>=hintState().total||!canHelp(hints)||!payHelp(helpCost(hints))) return;hints++;status="";saveActive();render()};
 $("reveal").onclick=()=>{if(readActive()?.id===cur.id) dropActive();if(!me.done.includes(cur.id)){me.done.push(cur.id);write("rami_v1",me)}if(quick){quickStop();quick.marks.push("🟥")}finish("answer")};
 // skipLost: null = quiet text, 0 = score was already 0, above 0 = points just deducted.
 let skipLost=null, skipTimer=0;
@@ -1729,7 +1733,8 @@ async function refresh(){
   if(refreshing||document.hidden) return;
   refreshing=true;
   try{
-    if(unsent){await sync();fails=unsent?fails+1:0}
+    await sending;
+    if(unsent){await sync(true);fails=unsent?fails+1:0}
     else{const seq=syncSeq, rows=await fetchRows();if(seq===syncSeq) applyRows(rows);fails=0}
   }catch(e){fails++}
   refreshing=false;
@@ -1780,7 +1785,7 @@ const isTaken=e=>/name_taken|23505/.test(e.message);
 // The server refused the name itself: check (23514), too long (22001), or a raise in submit_score.
 const isBadName=e=>/"code":"(23514|22001|22023|P0001)"/.test(e.message)&&/name|length|short|long/i.test(e.message);
 // fetch failures, timeouts and 5xx count as connection problems; a 4xx means the server answered.
-const isOffline=e=>!/^[1-4]\d\d /.test(e.message);
+const isOffline=e=>!/^(?!408|429)[1-4]\d\d /.test(e.message); // 408, 429, 5xx and network errors are retried
 const NAME_MSG={
   ar:{taken:"ماخوذ الاسم شوف غيره",short:"الاسم لازم يكون حرفين على الأقل",bad:"الاسم غير مدعوم حالياً، جرّب غيره",failed:"تعذّر حفظ النتيجة حالياً، حاول لاحقاً"},
   en:{taken:"Name taken, try another",short:"Use at least 2 characters",bad:"This name isn’t supported, try another",failed:"Couldn’t save your score right now, try again later"}
@@ -2032,7 +2037,7 @@ $("termsClose").onclick=()=>$("terms").close();
 next();
 {const a=readActive();sync(!!a&&!a.parked&&!me.done.includes(a.id)&&(chargeActive(a)||a.charged))}
 // ---- X / TikTok behind icon buttons. Saving still goes through the same form submit.
-let openSocial=""; // "xhandle", "tthandle" or ""
+var openSocial=""; // var: render() runs before this line // "xhandle", "tthandle" or ""
 function paintSocial(){
   for(const [btn,id,saved] of [["xBtn","xhandle",me.x],["ttBtn","tthandle",me.tt],["igBtn","ighandle",me.ig]]){
     $(id).hidden=openSocial!==id;
