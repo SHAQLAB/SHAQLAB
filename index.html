@@ -290,6 +290,16 @@ html[dir=rtl] #tthandle:placeholder-shown{direction:rtl}
 #top .youTag{background:#7a2848;color:#fff;border:1px solid #e3b744}
 #top li.me{background:linear-gradient(90deg,#3a1526,#261019);border:2px solid #e3b744;box-shadow:0 0 0 1px #7a2848,0 0 10px #7a284899}
 #top li.me:nth-child(-n+3){outline:2px solid #a83a64;outline-offset:1px}
+/* ---- Platform colours */
+#nameForm #xBtn,#top .tw{background:#0a0a0c;color:#fff;border:1px solid #5a606b}
+#nameForm #ttBtn,#top a.tw.tt{background:#0f1014;color:#fff;border:1px solid #25f4ee;box-shadow:1px 1px 0 #fe2c55}
+#ttBtn svg,#top a.tt svg{filter:drop-shadow(-1px 0 #25f4ee) drop-shadow(1px 0 #fe2c55)}
+#nameForm #igBtn,#top a.tw.ig{background:linear-gradient(45deg,#f58529,#dd2a7b 45%,#8134af 75%,#515bd4);color:#fff;border:1px solid #ffffff55}
+#nameForm .social button.saved{box-shadow:0 0 0 2px var(--card),0 0 0 4px #d4a72c}
+#nameForm #xhandle{border:2px solid #0a0a0c}
+#nameForm #tthandle{border:2px solid #25f4ee;box-shadow:2px 2px 0 #fe2c55}
+#nameForm #ighandle{flex:1 1 60%;min-width:0;height:36px;border:2px solid #dd2a7b}
+html[dir=rtl] #ighandle:placeholder-shown{direction:rtl}
 </style>
 </head>
 <body>
@@ -341,9 +351,11 @@ html[dir=rtl] #tthandle:placeholder-shown{direction:rtl}
       <div class="social">
         <button type="button" id="xBtn" aria-controls="xhandle" aria-expanded="false" aria-label="X">𝕏</button>
         <button type="button" id="ttBtn" aria-controls="tthandle" aria-expanded="false" aria-label="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 3c.3 2.3 1.7 3.8 3.9 4v3a7 7 0 0 1-3.9-1.200v6.300a5.900 5.900 0 1 1-5.900-5.900h.8v3.100a2.900 2.900 0 1 0 2.100 2.800V3z"/></svg></button>
+        <button type="button" id="igBtn" aria-controls="ighandle" aria-expanded="false" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor" stroke="none"/></svg></button>
       </div>
       <input hidden id="xhandle" autocomplete="off" autocapitalize="none" spellcheck="false">
       <input hidden id="tthandle" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <input hidden id="ighandle" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false">
       <button id="socialOk" hidden>✓</button>
     </form>
     <p class="pub" id="pub"></p>
@@ -945,6 +957,8 @@ const XPH={ar:"حساب X (اختياري)",en:"X account (optional)",es:"Cuenta
 const cleanX=v=>String(v||"").trim().replace(/^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\//i,"").replace(/[?#\/].*$/,"").replace(/[^A-Za-z0-9_]/g,"").slice(0,15);
 // Accepts "@name", "name" or a tiktok.com/@name link. Anything else gives "".
 const cleanTT=v=>{const h=String(v||"").trim().replace(/^(?:https?:\/\/)?(?:www\.|m\.)?tiktok\.com\/(?=@)/i,"").replace(/^@/,"").replace(/[\/?#].*$/,"");return /^[A-Za-z0-9_.]{1,23}[A-Za-z0-9_]$/.test(h)?h:""};
+const cleanIG=v=>{const h=String(v||"").trim().replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i,"").replace(/^@/,"").replace(/[\/?#].*$/,"");return /^[A-Za-z0-9_.]{1,30}$/.test(h)?h:""};
+const IG_ICON='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor" stroke="none"/></svg>';
 const $ = id => document.getElementById(id);
 const FILTERS=["all","arabic","foreign","series","football","cars"];
 let lastFilter="all";
@@ -1619,6 +1633,12 @@ function paintTop(rows){
       const link=xLink(handle),x=el("i","𝕏");link.className="tw";link.setAttribute("aria-label","X: @"+handle);link.append(x);
       who.append(link);
     }
+    const igh=cleanIG(row.instagram_handle);
+    if(igh){
+      const link=el("a","");link.href="https://www.instagram.com/"+igh+"/";link.target="_blank";link.rel="noopener noreferrer";
+      link.className="tw ig";link.title="@"+igh;link.setAttribute("aria-label","Instagram: @"+igh);link.innerHTML=IG_ICON;
+      who.append(link);
+    }
     const tt=cleanTT(row.tiktok_handle);
     if(tt){
       const link=el("a","");link.href="https://www.tiktok.com/@"+tt;link.target="_blank";link.rel="noopener noreferrer";
@@ -1641,7 +1661,7 @@ function paintTop(rows){
 function showSaved(){
   paintedRows="";
   const saved=read("rami_top",[]);
-  paintTop(saved.length?saved:me.name?[{name:me.name,score:me.score,x_handle:me.x,tiktok_handle:me.tt}]:[]);
+  paintTop(saved.length?saved:me.name?[{name:me.name,score:me.score,x_handle:me.x,tiktok_handle:me.tt,instagram_handle:me.ig}]:[]);
   $("net").hidden=false;
 }
 let syncSeq=0;
@@ -1663,8 +1683,13 @@ async function sync(sendZero){
     if(seq===syncSeq) applyRows(rows);
   }catch(e){unsent=true;if(seq===syncSeq) showSaved()}
 }
+let noIg=false;
 async function fetchRows(){
   const order="&order=score.desc,updated_at.asc&limit=50";
+  if(!noIg){
+    try{return await api("scores?select=name,score,x_handle,tiktok_handle,instagram_handle"+order)}
+    catch(e){if(/instagram_handle/.test(e.message)) noIg=true;else if(!/x_handle|tiktok_handle/.test(e.message)) throw e}
+  }
   // Until the x_handle column exists, fall back to names and scores only.
   return api("scores?select=name,score,x_handle,tiktok_handle"+order).catch(e=>{
     if(/tiktok_handle/.test(e.message)) return api("scores?select=name,score,x_handle"+order);
@@ -1757,6 +1782,12 @@ function showNameMsg(kind){nameErr=kind;paintNameMsg();$("nameMsg").hidden=false
 const badKind=name=>Array.from(nameKey(name)).length<2?"short":"bad";
 // Sent one at a time, so a slow older request can't overwrite a newer score.
 let submitting=Promise.resolve();
+// Instagram has its own function, so submit_score stays untouched. Never fails a score save.
+async function sendIg(){
+  const v=me.ig||"";
+  if(!me.name||v===(me.igSent||"")) return;
+  try{if(await api("rpc/set_instagram",{p_player:me.id,p_instagram:v})===true){me.igSent=v;write("rami_v1",me)}}catch(e){}
+}
 const submit=name=>{
   const run=submitting.then(()=>{
     const body={p_player:me.id,p_name:name,p_score:me.score};
@@ -1766,8 +1797,9 @@ const submit=name=>{
       .catch(e=>{old(e);return api("rpc/submit_score",{...body,p_x_handle:me.x})})
       .catch(e=>{old(e);return api("rpc/submit_score",body)});
   });
-  submitting=run.catch(()=>{});
-  return run;
+  const all=run.then(async r=>{await sendIg();return r});
+  submitting=all.catch(()=>{});
+  return all;
 };
 $("nameForm").onsubmit=async e=>{
   e.preventDefault();
@@ -1969,7 +2001,7 @@ async function restore(){
     if(!row){recBusy=false;recSay("wrong");return}
     await submitting;
     syncSeq++; // drop any leaderboard reply started for the old account
-    Object.assign(me,{id:row.player_id,name:row.name||"",score:Number(row.score)||0,x:cleanX(row.x_handle||""),tt:cleanTT(row.tiktok_handle||"")});
+    Object.assign(me,{id:row.player_id,name:row.name||"",score:Number(row.score)||0,x:cleanX(row.x_handle||""),tt:cleanTT(row.tiktok_handle||""),ig:"",igSent:""});
     write("rami_v1",me); // me.done stays, so solved questions can't score twice here
     $("name").value=me.name;$("xhandle").value=me.x;$("tthandle").value=me.tt;
     $("nameMsg").hidden=true;
@@ -1993,22 +2025,30 @@ next();
 // ---- X / TikTok behind icon buttons. Saving still goes through the same form submit.
 let openSocial=""; // "xhandle", "tthandle" or ""
 function paintSocial(){
-  for(const [btn,id,saved] of [["xBtn","xhandle",me.x],["ttBtn","tthandle",me.tt]]){
+  for(const [btn,id,saved] of [["xBtn","xhandle",me.x],["ttBtn","tthandle",me.tt],["igBtn","ighandle",me.ig]]){
     $(id).hidden=openSocial!==id;
     $(btn).setAttribute("aria-expanded",openSocial===id);
     $(btn).classList.toggle("saved",!!saved);
     $(btn).title=saved?"@"+saved:"";
   }
   $("socialOk").hidden=!openSocial;
+  $("ighandle").placeholder=lang==="ar"?"حساب Instagram (اختياري)":"Instagram (optional)";
 }
-for(const [btn,id] of [["xBtn","xhandle"],["ttBtn","tthandle"]]) $(btn).onclick=()=>{
+for(const [btn,id] of [["xBtn","xhandle"],["ttBtn","tthandle"],["igBtn","ighandle"]]) $(btn).onclick=()=>{
   openSocial=openSocial===id?"":id;paintSocial();if(openSocial) $(id).focus();
 };
 const saveForm=$("nameForm").onsubmit;
+$("ighandle").value=me.ig=cleanIG(me.ig);
+$("ighandle").oninput=e=>e.target.setCustomValidity("");
 $("nameForm").onsubmit=async e=>{
   const x=cleanX($("xhandle").value), tk=cleanTT($("tthandle").value), bad=$("tthandle").value.trim()&&!tk;
   if(bad){openSocial="tthandle";paintSocial()} // the field must be visible for its error message
+  const igIn=$("ighandle"), ig=cleanIG(igIn.value);
+  if(igIn.value.trim()&&!ig){e.preventDefault();openSocial="ighandle";paintSocial();igIn.setCustomValidity("Instagram: @username");igIn.reportValidity();return}
+  const oldIg=me.ig;igIn.value=me.ig=ig;
   await saveForm(e);
+  if(me.name!==$("name").value.trim()) me.ig=oldIg; // the name was refused
+  else{write("rami_v1",me);await sendIg();await refresh()}
   if(!bad&&me.x===x&&me.tt===tk&&me.name===$("name").value.trim()) openSocial="";
   paintSocial();
 };
