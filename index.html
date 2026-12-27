@@ -1500,12 +1500,12 @@ let payNote=null, paying=false, checking=false;
 
 function paintStore(){
   const p=PAY[lang]||PAY.en;
-  $("payMsg").textContent=!payNote?(VIP_PAY_ENABLED?"":vipText().soon):
+  $("payMsg").textContent=!payNote?(PAYMENTS_PAUSED?pausedText():VIP_PAY_ENABLED?"":vipText().soon):
     payNote==="vipOn"?"✓ "+vipText().on+" "+vipUntilText():
     payNote==="vipSoon"?vipText().soon:
     payNote==="vipTest"?vipText().test:
     p[payNote==="pending"?0:1];
-  document.querySelectorAll(".vipbtn").forEach(x=>{x.disabled=paying||!VIP_PAY_ENABLED;x.hidden=!VIP_PAY_ENABLED});
+  document.querySelectorAll(".vipbtn").forEach(x=>{x.disabled=paying||PAYMENTS_PAUSED||!VIP_PAY_ENABLED;x.hidden=!PAYMENTS_PAUSED&&!VIP_PAY_ENABLED});
   paintPlans();
 }
 function note(n){payNote=n;paintStore()}
@@ -1875,7 +1875,9 @@ async function loadRemote(){
 // The subscription lives in Supabase (see vip.sql). This device only caches its end date.
 // The streak and hints are client features; the public crown comes from the server.
 let vipPlans={vip_week:{sar:39,hours:168}};
-const VIP_PAY_ENABLED=true; // اجعلها true بعد اعتماد Paylink
+const VIP_PAY_ENABLED=false; // اجعلها true بعد اعتماد Paylink
+const PAYMENTS_PAUSED=true; // إيقاف مؤقت: اجعلها false (مع الـ Worker) لإعادة الدفع
+const pausedText=()=>lang==="ar"?"الدفع متوقف مؤقتاً":"Payments are temporarily paused";
 let vipNames=new Set(read("rami_vipnames",[]));
 const vipCache=read("rami_vip",{});
 let vipUntil=Number(vipCache.until)||0, clockSkew=Number(vipCache.skew)||0;
@@ -1952,7 +1954,7 @@ async function loadVipPublic(){
 }
 
 async function buyVip(product){
-  if(paying) return;
+  if(paying||PAYMENTS_PAUSED) return;
   if(isTest){note("vipTest");return}
   if(!VIP_PAY_ENABLED||!gatewayReady()){note("vipSoon");return}
   paying=true;note(null);
