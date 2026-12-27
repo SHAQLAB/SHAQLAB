@@ -1500,7 +1500,8 @@ let payNote=null, paying=false, checking=false;
 
 function paintStore(){
   const p=PAY[lang]||PAY.en;
-  $("payMsg").textContent=!payNote?(PAYMENTS_PAUSED?pausedText():VIP_PAY_ENABLED?"":vipText().soon):
+  $("payMsg").textContent=PAYMENTS_PAUSED?pausedText():
+    !payNote?(VIP_PAY_ENABLED?"":vipText().soon):
     payNote==="vipOn"?"✓ "+vipText().on+" "+vipUntilText():
     payNote==="vipSoon"?vipText().soon:
     payNote==="vipTest"?vipText().test:
@@ -1519,7 +1520,7 @@ async function gateway(url,body){
 
 // Asks the server about every open order. The return address is never trusted as proof of payment.
 async function checkOrders(){
-  if(isTest||!gatewayReady()||checking) return;
+  if(PAYMENTS_PAUSED||isTest||!gatewayReady()||checking) return; // paused: saved orders are kept but not checked
   checking=true;
   for(const id of read("rami_orders",[])){
     try{
