@@ -1875,7 +1875,7 @@ async function loadRemote(){
 // The subscription lives in Supabase (see vip.sql). This device only caches its end date.
 // The streak and hints are client features; the public crown comes from the server.
 let vipPlans={vip_week:{sar:39,hours:168}};
-const VIP_PAY_ENABLED=false; // اجعلها true بعد اعتماد Paylink
+const VIP_PAY_ENABLED=true; // اجعلها true بعد اعتماد Paylink
 let vipNames=new Set(read("rami_vipnames",[]));
 const vipCache=read("rami_vip",{});
 let vipUntil=Number(vipCache.until)||0, clockSkew=Number(vipCache.skew)||0;
